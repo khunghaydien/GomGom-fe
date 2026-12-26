@@ -379,11 +379,17 @@ export default function ProjectDetailPage() {
       })),
   ];
   const documentQuery = docSearch.trim().toLowerCase();
-  const documents = (project.documents ?? []).filter((document) =>
-    documentQuery
-      ? document.name.toLowerCase().includes(documentQuery)
-      : true,
-  );
+  const documents = [...(project.documents ?? [])]
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime() ||
+        new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime(),
+    )
+    .filter((document) =>
+      documentQuery
+        ? document.name.toLowerCase().includes(documentQuery)
+        : true,
+    );
   const docPageSize = 10;
   const docTotal = documents.length;
   const docTotalPages = Math.max(1, Math.ceil(docTotal / docPageSize));
@@ -554,10 +560,10 @@ export default function ProjectDetailPage() {
                   : "—",
             },
             {
-              key: "uploadedAt",
-              header: "Ngày tải",
+              key: "updatedAt",
+              header: "Cập nhật",
               className: "whitespace-nowrap",
-              render: (row) => formatDate(row.uploadedAt),
+              render: (row) => formatDate(row.updatedAt),
             },
             {
               key: "actions",
