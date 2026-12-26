@@ -13,6 +13,7 @@ export type Column<T> = {
   key: string;
   header: ReactNode;
   className?: string;
+  align?: "left" | "center" | "right";
   render: (row: T) => ReactNode;
 };
 
@@ -44,7 +45,11 @@ export function Table<T>({
         <TableHead>
           <TableRow>
             {columns.map((column) => (
-              <TableCell key={column.key} className={cn(column.className)}>
+              <TableCell
+                key={column.key}
+                align={column.align}
+                className={cn(column.className)}
+              >
                 {column.header}
               </TableCell>
             ))}
@@ -65,7 +70,11 @@ export function Table<T>({
                 sx={onRowClick ? { cursor: "pointer" } : undefined}
               >
                 {columns.map((column) => (
-                  <TableCell key={column.key} className={cn(column.className)}>
+                  <TableCell
+                    key={column.key}
+                    align={column.align}
+                    className={cn(column.className)}
+                  >
                     {column.render(row)}
                   </TableCell>
                 ))}

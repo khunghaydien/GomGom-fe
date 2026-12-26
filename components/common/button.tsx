@@ -44,9 +44,8 @@ export function Button({
     <MuiButton
       {...variantMap[variant]}
       size={sizeMap[size]}
-      loading={loading}
       disabled={disabled || loading}
-      startIcon={loading ? undefined : icon}
+      startIcon={icon}
       {...props}
     >
       {children}

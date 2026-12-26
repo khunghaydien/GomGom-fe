@@ -120,6 +120,7 @@ textarea:-webkit-autofill:active {
   font-size: inherit;
   font-weight: 500;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .dark .table-name-link,
@@ -128,6 +129,11 @@ textarea:-webkit-autofill:active {
 .dark .table-name-link:hover,
 .dark .table-name-link:active {
   color: #ffffff;
+}
+
+.table-name-link[aria-disabled="true"] {
+  cursor: default;
+  pointer-events: none;
 }
 
 @keyframes slide-in-left {

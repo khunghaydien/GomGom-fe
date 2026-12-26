@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Alert,
@@ -24,11 +24,13 @@ import {
   Spinner,
   Table,
 } from "@/components/common";
+import { DocumentNameLink } from "@/components/projects/document-name-link";
 import {
   ProjectFormFields,
   type ProjectFormValues,
 } from "@/components/projects/project-form-fields";
 import { errorMessage } from "@/lib/api";
+import { activateProjectDocument } from "@/lib/document-file";
 import { formatDate } from "@/lib/format";
 import { buildProjectCode } from "@/lib/project-code";
 import { useLookupQuery } from "@/lib/hooks";
@@ -91,6 +93,8 @@ export default function ProjectDetailPage() {
   const [editDocLink, setEditDocLink] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removingDoc, setRemovingDoc] = useState<ProjectDocument | null>(null);
+  const [activatingDocId, setActivatingDocId] = useState<string | null>(null);
+  const activatingDocRef = useRef(false);
 
   const isOwner = Boolean(employee && detail.data?.ownerId === employee.id);
 
@@ -136,6 +140,7 @@ export default function ProjectDetailPage() {
     success: string,
     after?: () => void,
   ) {
+    if (mutation.isPending) return;
     mutation.mutate({ action, success, after });
   }
 
@@ -307,6 +312,21 @@ export default function ProjectDetailPage() {
 
   const project = detail.data;
   const saving = mutation.isPending;
+  const documentActionBusy = saving || Boolean(activatingDocId);
+
+  async function activateDocument(row: ProjectDocument) {
+    if (saving || activatingDocRef.current) return;
+    activatingDocRef.current = true;
+    setActivatingDocId(row.id);
+    try {
+      await activateProjectDocument(row);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      activatingDocRef.current = false;
+      setActivatingDocId(null);
+    }
+  }
   const statusTone = {
     draft: "slate",
     active: "teal",
@@ -388,11 +408,15 @@ export default function ProjectDetailPage() {
           title="Thông tin chung"
           actions={
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={openEdit}>
+              <Button variant="outline" onClick={openEdit} disabled={saving}>
                 Sửa
               </Button>
               {isOwner ? (
-                <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                <Button
+                  variant="danger"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={saving}
+                >
                   Xóa dự án
                 </Button>
               ) : null}
@@ -485,6 +509,7 @@ export default function ProjectDetailPage() {
         </div>
         {isOwner ? (
           <Button
+            disabled={documentActionBusy}
             onClick={() => {
               setError(null);
               setUploadOpen(true);
@@ -499,6 +524,10 @@ export default function ProjectDetailPage() {
           fill
           data={pagedDocuments}
           rowKey={(row) => row.id}
+          onRowClick={(row) => {
+            if (documentActionBusy) return;
+            void activateDocument(row);
+          }}
           empty={
             documentQuery ? "Không tìm thấy tài liệu" : "Chưa có tài liệu"
           }
@@ -508,14 +537,11 @@ export default function ProjectDetailPage() {
               header: "Tên",
               className: "whitespace-nowrap",
               render: (row) => (
-                <a
-                  href={row.fileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="table-name-link"
-                >
-                  {row.name}
-                </a>
+                <DocumentNameLink
+                  document={row}
+                  disabled={documentActionBusy}
+                  onActivate={() => activateDocument(row)}
+                />
               ),
             },
             {
@@ -536,33 +562,54 @@ export default function ProjectDetailPage() {
             {
               key: "actions",
               header: "Thao tác",
+              align: "center",
               className: "whitespace-nowrap",
-              render: (row) =>
-                isOwner ? (
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditingDoc(row);
-                        setEditDocName(row.name);
-                        setEditDocFile(null);
-                        setEditDocSource("link");
-                        setEditDocLink(row.fileUrl);
-                        setError(null);
-                      }}
-                    >
-                      Sửa
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => setRemovingDoc(row)}
-                    >
-                      Xóa
-                    </Button>
-                  </div>
-                ) : null,
+              render: (row) => (
+                <div
+                  className="flex items-center justify-center gap-1.5"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {isOwner ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={documentActionBusy}
+                        sx={{
+                          minHeight: 24,
+                          height: 24,
+                          px: 1,
+                          fontSize: 12,
+                        }}
+                        onClick={() => {
+                          setEditingDoc(row);
+                          setEditDocName(row.name);
+                          setEditDocFile(null);
+                          setEditDocSource("link");
+                          setEditDocLink(row.fileUrl);
+                          setError(null);
+                        }}
+                      >
+                        Sửa
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={documentActionBusy}
+                        sx={{
+                          minHeight: 24,
+                          height: 24,
+                          px: 1,
+                          fontSize: 12,
+                        }}
+                        onClick={() => setRemovingDoc(row)}
+                      >
+                        Xóa
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              ),
             },
           ]}
         />
@@ -581,7 +628,12 @@ export default function ProjectDetailPage() {
         onClose={closeEdit}
         footer={
           <>
-            <Button variant="outline" type="button" onClick={closeEdit}>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={closeEdit}
+              disabled={saving}
+            >
               Hủy
             </Button>
             <Button
@@ -673,7 +725,12 @@ export default function ProjectDetailPage() {
             </FormField>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" type="button" onClick={closeUpload}>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={closeUpload}
+              disabled={saving}
+            >
               Hủy
             </Button>
             <Button type="submit" loading={saving}>
@@ -733,6 +790,7 @@ export default function ProjectDetailPage() {
               variant="outline"
               type="button"
               onClick={() => setEditingDoc(null)}
+              disabled={saving}
             >
               Hủy
             </Button>

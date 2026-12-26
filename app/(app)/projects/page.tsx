@@ -135,6 +135,7 @@ export default function ProjectsPage() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (createMutation.isPending) return;
     setFormError(null);
     createMutation.mutate();
   }
@@ -328,7 +329,12 @@ export default function ProjectsPage() {
         onClose={closeDrawer}
         footer={
           <>
-            <Button variant="outline" type="button" onClick={closeDrawer}>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={closeDrawer}
+              disabled={createMutation.isPending}
+            >
               Hủy
             </Button>
             <Button

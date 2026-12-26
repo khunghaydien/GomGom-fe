@@ -24,6 +24,7 @@ export default function SignInPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {

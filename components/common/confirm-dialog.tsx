@@ -27,7 +27,7 @@ export function ConfirmDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={loading}>
             Hủy
           </Button>
           <Button variant="danger" loading={loading} onClick={onConfirm}>
